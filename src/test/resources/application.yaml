@@ -1,0 +1,14 @@
+spring:
+  application:
+    name: voting-app
+  data:
+    mongodb:
+      uri: mongodb://localhost:27017/elections_app
+      auto-index-creation: true
+
+springdoc:
+  swagger-ui:
+    enabled: false
+  api-docs:
+    enabled: false
+
