@@ -28,6 +28,47 @@ Interactive docs: **[http://localhost:8090/swagger-ui.html](http://localhost:809
 
 ---
 
+## Getting Started
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/upskill2/voting-app.git
+cd voting-app
+```
+
+### 2. Open Terminal and Navigate to Project
+
+**macOS / Linux:**
+```bash
+# Open Terminal app
+# Navigate to project directory
+cd /path/to/voting-app
+```
+
+**Windows:**
+```bash
+# Open Command Prompt or PowerShell
+# Navigate to project directory
+cd C:\path\to\voting-app
+```
+
+**From IDE (IntelliJ IDEA, VS Code, etc.):**
+- Open the project folder
+- Use the built-in terminal: `View → Terminal` or `Ctrl+` / `Cmd+`
+
+### 3. Verify You're in the Right Directory
+
+```bash
+# Should list pom.xml, Dockerfile, docker-compose.yml, etc.
+ls -la
+
+# Or on Windows:
+dir
+```
+
+---
+
 ## Running with Docker Compose (recommended)
 
 Starts the application **and** a MongoDB instance with a single command — no local JDK or MongoDB required.
