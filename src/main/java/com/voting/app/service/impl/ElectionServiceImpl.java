@@ -2,15 +2,21 @@ package com.voting.app.service.impl;
 
 import com.voting.app.cache.CacheService;
 import com.voting.app.domain.Election;
+import com.voting.app.domain.ElectionCandidate;
 import com.voting.app.domain.VoteType;
 import com.voting.app.dto.request.CreateElectionRequest;
 import com.voting.app.dto.request.UpdateElectionRequest;
+import com.voting.app.dto.response.CandidateResponse;
+import com.voting.app.dto.response.CandidateResultResponse;
 import com.voting.app.dto.response.ElectionResponse;
 import com.voting.app.dto.response.ElectionResultsResponse;
 import com.voting.app.dto.response.ElectionSummaryResponse;
+import com.voting.app.exception.CandidateNotFoundException;
 import com.voting.app.exception.ElectionNotFoundException;
 import com.voting.app.exception.VoterNotFoundException;
+import com.voting.app.mapper.CandidateMapper;
 import com.voting.app.mapper.ElectionMapper;
+import com.voting.app.repository.CandidateRepository;
 import com.voting.app.repository.ElectionRepository;
 import com.voting.app.repository.VoterRepository;
 import com.voting.app.service.ElectionService;
@@ -31,7 +37,9 @@ public class ElectionServiceImpl implements ElectionService {
 
     private final ElectionRepository electionRepository;
     private final VoterRepository voterRepository;
+    private final CandidateRepository candidateRepository;
     private final ElectionMapper electionMapper;
+    private final CandidateMapper candidateMapper;
     private final CacheService cacheService;
 
     @Override
@@ -43,15 +51,25 @@ public class ElectionServiceImpl implements ElectionService {
     }
 
     @Override
-    public Page<ElectionResponse> getElections(Pageable pageable) {
-        return electionRepository.findAll(pageable).map(electionMapper::toResponse);
-    }
-
-    @Override
     public ElectionResponse updateElection(String id, UpdateElectionRequest request) {
         Election election = findElectionById(id);
         election.setName(request.name());
         election.setStatus(request.status());
+
+        if (request.candidateIds() != null) {
+            request.candidateIds().forEach(cid -> {
+                if (!candidateRepository.existsById(cid)) throw new CandidateNotFoundException(cid);
+            });
+            // add new candidates (preserving their existing votes)
+            List<String> current = election.getCandidateIds();
+            request.candidateIds().stream()
+                    .filter(cid -> !current.contains(cid))
+                    .forEach(cid -> election.getCandidates()
+                            .add(ElectionCandidate.builder().candidateId(cid).build()));
+            // remove candidates no longer in the list
+            election.getCandidates().removeIf(c -> !request.candidateIds().contains(c.getCandidateId()));
+        }
+
         return electionMapper.toResponse(electionRepository.save(election));
     }
 
@@ -72,25 +90,54 @@ public class ElectionServiceImpl implements ElectionService {
         return cacheService.getOrFetchElections(cacheKey, () -> fetchElectionsForVoter(voterId, pageable));
     }
 
-    // ── private helpers ───────────────────────────────────────────────────────
+    @Override
+    public Page<ElectionSummaryResponse> searchElections(String name, String voterId, Pageable pageable) {
+        if (!voterRepository.existsById(voterId)) {
+            throw new VoterNotFoundException(voterId);
+        }
+        Page<Election> page = electionRepository.findByNameContainingIgnoreCase(name, pageable);
+        List<ElectionSummaryResponse> summaries = page.getContent().stream()
+                .map(election -> electionMapper.toSummaryResponse(election, voterId))
+                .toList();
+        return new PageImpl<>(summaries, pageable, page.getTotalElements());
+    }
+
+
+    @Override
+    public Page<CandidateResponse> getCandidatesForElection(String electionId, Pageable pageable) {
+        Election election = findElectionById(electionId);
+        List<CandidateResponse> candidates = candidateRepository.findAllById(election.getCandidateIds())
+                .stream()
+                .map(candidateMapper::toResponse)
+                .toList();
+        int start = (int) pageable.getOffset();
+        int end = Math.min(start + pageable.getPageSize(), candidates.size());
+        List<CandidateResponse> slice = start >= candidates.size() ? List.of() : candidates.subList(start, end);
+        return new PageImpl<>(slice, pageable, candidates.size());
+    }
 
     private ElectionResultsResponse buildResults(String electionId) {
         Election election = findElectionById(electionId);
-        Map<VoteType, Set<String>> votes = election.getVotes();
 
-        Map<VoteType, Long> results = new EnumMap<>(VoteType.class);
-        long total = 0;
-        for (VoteType type : VoteType.values()) {
-            long count = votes.getOrDefault(type, Set.of()).size();
-            results.put(type, count);
-            total += count;
-        }
+        List<CandidateResultResponse> candidateResults = election.getCandidates().stream()
+                .map(ec -> {
+                    Map<VoteType, Long> voteCounts = new EnumMap<>(VoteType.class);
+                    for (VoteType type : VoteType.values()) {
+                        voteCounts.put(type, (long) ec.getVotes().getOrDefault(type, Set.of()).size());
+                    }
+                    return CandidateResultResponse.builder()
+                            .candidateId(ec.getCandidateId())
+                            .votes(voteCounts)
+                            .totalVotes(ec.getTotalVoteCount())
+                            .build();
+                })
+                .toList();
 
         return ElectionResultsResponse.builder()
                 .electionId(election.getId())
                 .electionName(election.getName())
-                .totalVotes(total)
-                .results(results)
+                .totalVotes(election.getTotalVoteCount())
+                .candidateResults(candidateResults)
                 .build();
     }
 

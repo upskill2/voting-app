@@ -13,9 +13,8 @@ import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.LocalDateTime;
-import java.util.EnumMap;
-import java.util.HashSet;
-import java.util.Set;
+import java.util.ArrayList;
+import java.util.List;
 
 @Document(collection = "elections")
 @Data
@@ -33,19 +32,8 @@ public class Election {
     @Builder.Default
     private ElectionStatus status = ElectionStatus.DRAFT;
 
-    /**
-     * VoteType -> Set of voter IDs who voted with that type.
-     * PRO/AGAINST/ABSTAIN represent the voter's position on this election.
-     */
     @Builder.Default
-    private EnumMap<VoteType, Set<String>> votes = new EnumMap<>(VoteType.class);
-
-    /**
-     * Flat set of all voter IDs that have cast a vote in this election.
-     * Used for O(1) duplicate-vote detection.
-     */
-    @Builder.Default
-    private Set<String> votedUserIds = new HashSet<>();
+    private List<ElectionCandidate> candidates = new ArrayList<>();
 
     @CreatedDate
     private LocalDateTime createdAt;
@@ -55,4 +43,16 @@ public class Election {
 
     @Version
     private long version;
+
+    public boolean hasVoted(String voterId) {
+        return candidates.stream().anyMatch(c -> c.hasVotedBy(voterId));
+    }
+
+    public int getTotalVoteCount() {
+        return candidates.stream().mapToInt(ElectionCandidate::getTotalVoteCount).sum();
+    }
+
+    public List<String> getCandidateIds() {
+        return candidates.stream().map(ElectionCandidate::getCandidateId).toList();
+    }
 }

@@ -13,6 +13,7 @@ public class ElectionMapper {
                 .id(election.getId())
                 .name(election.getName())
                 .status(election.getStatus())
+                .candidateIds(election.getCandidateIds())
                 .build();
     }
 
@@ -21,7 +22,7 @@ public class ElectionMapper {
                 .id(election.getId())
                 .name(election.getName())
                 .status(election.getStatus())
-                .hasVoted(election.getVotedUserIds().contains(voterId))
+                .hasVoted(election.hasVoted(voterId))
                 .build();
     }
 }

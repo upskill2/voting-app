@@ -1,4 +1,4 @@
-package com.voting.app;
+package com.voting.app.integration.db;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -8,7 +8,7 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
-class MongoDatabaseNameTest {
+class MongoInitializerTest {
 
     @Autowired
     private MongoTemplate mongoTemplate;
@@ -17,7 +17,6 @@ class MongoDatabaseNameTest {
     void shouldUseCorrectDatabaseName() {
         String databaseName = mongoTemplate.getDb().getName();
         assertThat(databaseName).isEqualTo("elections_app");
-        System.out.println("✅ Using correct database: " + databaseName);
     }
 }
 

@@ -1,11 +1,13 @@
 package com.voting.app.service.impl;
 
 import com.voting.app.domain.Election;
+import com.voting.app.domain.ElectionCandidate;
 import com.voting.app.domain.ElectionStatus;
+import com.voting.app.domain.VoteType;
 import com.voting.app.domain.Voter;
-import com.voting.app.dto.request.CastVoteRequest;
 import com.voting.app.dto.response.VoteResponse;
 import com.voting.app.exception.AlreadyVotedException;
+import com.voting.app.exception.CandidateNotFoundException;
 import com.voting.app.exception.ElectionNotFoundException;
 import com.voting.app.exception.ElectionNotOpenException;
 import com.voting.app.exception.VoterBlockedException;
@@ -26,9 +28,9 @@ public class VoteServiceImpl implements VoteService {
     private final ElectionRepository electionRepository;
 
     @Override
-    public VoteResponse castVote(String electionId, CastVoteRequest request) {
-        Voter voter = voterRepository.findById(request.voterId())
-                .orElseThrow(() -> new VoterNotFoundException(request.voterId()));
+    public VoteResponse castVote(String electionId, String voterId, String candidateId, VoteType voteType) {
+        Voter voter = voterRepository.findById(voterId)
+                .orElseThrow(() -> new VoterNotFoundException(voterId));
 
         if (voter.isBlocked()) {
             throw new VoterBlockedException(voter.getId());
@@ -41,21 +43,26 @@ public class VoteServiceImpl implements VoteService {
             throw new ElectionNotOpenException(electionId);
         }
 
-        if (election.getVotedUserIds().contains(request.voterId())) {
-            throw new AlreadyVotedException(request.voterId(), electionId);
+        if (election.hasVoted(voterId)) {
+            throw new AlreadyVotedException(voterId, electionId);
         }
 
-        election.getVotes()
-                .computeIfAbsent(request.voteType(), k -> new HashSet<>())
-                .add(request.voterId());
+        ElectionCandidate candidate = election.getCandidates().stream()
+                .filter(c -> c.getCandidateId().equals(candidateId))
+                .findFirst()
+                .orElseThrow(() -> new CandidateNotFoundException(candidateId));
 
-        election.getVotedUserIds().add(request.voterId());
+        candidate.getVotes()
+                .computeIfAbsent(voteType, _ -> new HashSet<>())
+                .add(voterId);
+
         electionRepository.save(election);
 
         return VoteResponse.builder()
                 .electionId(electionId)
-                .voteType(request.voteType())
-                .voterId(request.voterId())
+                .candidateId(candidateId)
+                .voteType(voteType)
+                .voterId(voterId)
                 .build();
     }
 }

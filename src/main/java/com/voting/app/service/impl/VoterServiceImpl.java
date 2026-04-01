@@ -1,5 +1,6 @@
 package com.voting.app.service.impl;
 
+import com.voting.app.cache.CacheService;
 import com.voting.app.domain.Voter;
 import com.voting.app.dto.request.CreateVoterRequest;
 import com.voting.app.dto.response.VoterResponse;
@@ -12,13 +13,13 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 
-
 @Service
 @RequiredArgsConstructor
 public class VoterServiceImpl implements VoterService {
 
     private final VoterRepository voterRepository;
     private final VoterMapper voterMapper;
+    private final CacheService cacheService;
 
     @Override
     public VoterResponse createVoter(CreateVoterRequest request) {
@@ -32,7 +33,9 @@ public class VoterServiceImpl implements VoterService {
 
     @Override
     public Page<VoterResponse> getVoters(Pageable pageable) {
-        return voterRepository.findAll(pageable).map(voterMapper::toResponse);
+        String cacheKey = "voters:" + pageable;
+        return cacheService.getOrFetchVoters(cacheKey,
+                () -> voterRepository.findAll(pageable).map(voterMapper::toResponse));
     }
 
     @Override

@@ -1,5 +1,6 @@
-package com.voting.app;
+package com.voting.app.integration.service;
 
+import com.voting.app.integration.base.BaseIntegrationTest;
 import com.voting.app.domain.Voter;
 import com.voting.app.dto.request.CreateVoterRequest;
 import com.voting.app.exception.VoterNotFoundException;
@@ -15,9 +16,10 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest
-class VoterServiceTest extends AbstractIntegrationTest {
+class VoterServiceTest extends BaseIntegrationTest {
 
-    @Autowired VoterService voterService;
+    @Autowired
+    VoterService voterService;
     @Autowired VoterRepository voterRepository;
 
     @BeforeEach

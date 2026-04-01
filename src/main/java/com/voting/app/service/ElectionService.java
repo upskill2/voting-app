@@ -2,6 +2,7 @@ package com.voting.app.service;
 
 import com.voting.app.dto.request.CreateElectionRequest;
 import com.voting.app.dto.request.UpdateElectionRequest;
+import com.voting.app.dto.response.CandidateResponse;
 import com.voting.app.dto.response.ElectionResponse;
 import com.voting.app.dto.response.ElectionResultsResponse;
 import com.voting.app.dto.response.ElectionSummaryResponse;
@@ -12,8 +13,6 @@ public interface ElectionService {
 
     ElectionResponse createElection(CreateElectionRequest request);
 
-    Page<ElectionResponse> getElections(Pageable pageable);
-
     ElectionResponse updateElection(String id, UpdateElectionRequest request);
 
     void deleteElection(String id);
@@ -21,4 +20,9 @@ public interface ElectionService {
     ElectionResultsResponse getResults(String electionId);
 
     Page<ElectionSummaryResponse> getElectionsForVoter(String voterId, Pageable pageable);
+
+    Page<ElectionSummaryResponse> searchElections(String name, String voterId, Pageable pageable);
+
+
+    Page<CandidateResponse> getCandidatesForElection(String electionId, Pageable pageable);
 }

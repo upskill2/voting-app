@@ -9,84 +9,85 @@ import com.voting.app.exception.ElectionNotOpenException;
 import com.voting.app.exception.VoterBlockedException;
 import com.voting.app.exception.VoterNotFoundException;
 import jakarta.validation.ConstraintViolationException;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.time.Instant;
 import java.util.Map;
 import java.util.stream.Collectors;
 
+@Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
     @ExceptionHandler({VoterNotFoundException.class, ElectionNotFoundException.class, CandidateNotFoundException.class})
-    @ResponseStatus(HttpStatus.NOT_FOUND)
-    public ErrorResponse handleNotFound(RuntimeException ex) {
-        return error(HttpStatus.NOT_FOUND, ex.getMessage());
+    public ResponseEntity<ErrorResponse> handleNotFound(RuntimeException ex) {
+        log.warn("Resource not found: {}", ex.getMessage());
+        return buildError(HttpStatus.NOT_FOUND, ex.getMessage());
     }
 
     @ExceptionHandler(VoterBlockedException.class)
-    @ResponseStatus(HttpStatus.UNPROCESSABLE_ENTITY)
-    public ErrorResponse handleVoterBlocked(VoterBlockedException ex) {
-        return error(HttpStatus.UNPROCESSABLE_ENTITY, ex.getMessage());
+    public ResponseEntity<ErrorResponse> handleVoterBlocked(VoterBlockedException ex) {
+        log.warn("Voter blocked: {}", ex.getMessage());
+        return buildError(HttpStatusCode.valueOf(422), ex.getMessage());
     }
 
-    @ExceptionHandler({AlreadyVotedException.class, ElectionNotOpenException.class, DuplicateEmailException.class})
-    @ResponseStatus(HttpStatus.CONFLICT)
-    public ErrorResponse handleConflict(RuntimeException ex) {
-        return error(HttpStatus.CONFLICT, ex.getMessage());
+    @ExceptionHandler({AlreadyVotedException.class, ElectionNotOpenException.class,
+            DuplicateEmailException.class, OptimisticLockingFailureException.class,
+            DuplicateKeyException.class})
+    public ResponseEntity<ErrorResponse> handleConflict(RuntimeException ex) {
+        log.warn("Conflict: {}", ex.getMessage());
+        String message = switch (ex) {
+            case OptimisticLockingFailureException _ -> "The resource was modified concurrently. Please retry.";
+            case DuplicateKeyException _ -> "A resource with that unique value already exists.";
+            default -> ex.getMessage();
+        };
+        return buildError(HttpStatus.CONFLICT, message);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public ErrorResponse handleValidation(MethodArgumentNotValidException ex) {
+    public ResponseEntity<ErrorResponse> handleValidation(MethodArgumentNotValidException ex) {
+        log.warn("Validation failed: {}", ex.getMessage());
         Map<String, String> fieldErrors = ex.getBindingResult().getFieldErrors().stream()
                 .collect(Collectors.toMap(
                         FieldError::getField,
                         fe -> fe.getDefaultMessage() != null ? fe.getDefaultMessage() : "invalid",
                         (first, second) -> first
                 ));
-        return new ErrorResponse(HttpStatus.BAD_REQUEST.value(), "Validation failed", fieldErrors, Instant.now());
+        return ResponseEntity.badRequest()
+                .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), "Validation failed", fieldErrors, Instant.now()));
     }
 
     @ExceptionHandler(ConstraintViolationException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    public ErrorResponse handleConstraintViolation(ConstraintViolationException ex) {
+    public ResponseEntity<ErrorResponse> handleConstraintViolation(ConstraintViolationException ex) {
+        log.warn("Constraint violation: {}", ex.getMessage());
         Map<String, String> fieldErrors = ex.getConstraintViolations().stream()
                 .collect(Collectors.toMap(
                         cv -> cv.getPropertyPath().toString(),
                         cv -> cv.getMessage() != null ? cv.getMessage() : "invalid",
                         (first, second) -> first
                 ));
-        return new ErrorResponse(HttpStatus.BAD_REQUEST.value(), "Validation failed", fieldErrors, Instant.now());
+        return ResponseEntity.badRequest()
+                .body(new ErrorResponse(HttpStatus.BAD_REQUEST.value(), "Validation failed", fieldErrors, Instant.now()));
     }
 
     @ExceptionHandler(Exception.class)
-    @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
-    public ErrorResponse handleGeneric(Exception ex) {
-        return error(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred");
+    public ResponseEntity<ErrorResponse> handleGeneric(Exception ex) {
+        log.error("Unexpected error: {}", ex.getMessage(), ex);
+        return buildError(HttpStatus.INTERNAL_SERVER_ERROR, "An unexpected error occurred");
     }
 
-    @ExceptionHandler(OptimisticLockingFailureException.class)
-    @ResponseStatus(HttpStatus.CONFLICT)
-    public ErrorResponse handleOptimisticLocking(OptimisticLockingFailureException ex) {
-        return error(HttpStatus.CONFLICT, "The resource was modified concurrently. Please retry.");
-    }
-
-    @ExceptionHandler(DuplicateKeyException.class)
-    @ResponseStatus(HttpStatus.CONFLICT)
-    public ErrorResponse handleDuplicateKey(DuplicateKeyException ex) {
-        return error(HttpStatus.CONFLICT, "A resource with that unique value already exists.");
-    }
-
-    private ErrorResponse error(HttpStatus status, String message) {
-        return new ErrorResponse(status.value(), message, Map.of(), Instant.now());
+    private ResponseEntity<ErrorResponse> buildError(HttpStatusCode status, String message) {
+        return ResponseEntity.status(status)
+                .body(new ErrorResponse(status.value(), message, Map.of(), Instant.now()));
     }
 }
 

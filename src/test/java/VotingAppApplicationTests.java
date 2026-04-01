@@ -9,5 +9,4 @@ class VotingAppApplicationTests {
     @Test
     void contextLoads() {
     }
-
 }

@@ -1,7 +1,8 @@
-package com.voting.app;
+package com.voting.app.integration;
 
 import com.voting.app.dto.request.CreateVoterRequest;
 import com.voting.app.dto.response.VoterResponse;
+import com.voting.app.integration.base.BaseIntegrationTest;
 import com.voting.app.repository.VoterRepository;
 import com.voting.app.service.VoterService;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,7 +16,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest
-class DuplicateEmailTest extends AbstractIntegrationTest {
+class DuplicateEmailTest extends BaseIntegrationTest {
 
     @Autowired
     private VoterService voterService;

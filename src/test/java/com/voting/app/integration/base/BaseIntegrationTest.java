@@ -1,4 +1,4 @@
-package com.voting.app;
+package com.voting.app.integration.base;
 
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -10,7 +10,7 @@ import org.testcontainers.utility.DockerImageName;
  * Starts a single MongoDB container that is reused across ALL test classes.
  * The static block ensures the container starts only once.
  */
-public abstract class AbstractIntegrationTest {
+public abstract class BaseIntegrationTest {
 
     static final MongoDBContainer MONGO;
 
