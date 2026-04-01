@@ -21,7 +21,7 @@ public interface ElectionService {
 
     Page<ElectionSummaryResponse> getElectionsForVoter(String voterId, Pageable pageable);
 
-    Page<ElectionSummaryResponse> searchElections(String name, String voterId, Pageable pageable);
+    Page<ElectionSummaryResponse> searchElections(String name, @jakarta.annotation.Nullable String voterId, Pageable pageable);
 
 
     Page<CandidateResponse> getCandidatesForElection(String electionId, Pageable pageable);

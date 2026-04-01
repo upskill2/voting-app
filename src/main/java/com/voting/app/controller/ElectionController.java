@@ -6,6 +6,7 @@ import com.voting.app.dto.request.UpdateElectionRequest;
 import com.voting.app.dto.response.CandidateResponse;
 import com.voting.app.dto.response.ElectionResponse;
 import com.voting.app.dto.response.ElectionResultsResponse;
+import com.voting.app.dto.response.ElectionSummaryResponse;
 import com.voting.app.service.ElectionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -22,6 +23,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -61,6 +63,14 @@ public class ElectionController {
         return electionService.getResults(id);
     }
 
+    @GetMapping("/search")
+    @Operation(summary = "Search elections by name (partial match). Optionally pass voterId to include hasVoted flag.")
+    public Page<ElectionSummaryResponse> searchElections(
+            @RequestParam String name,
+            @RequestParam(required = false) String voterId,
+            @ParameterObject @Valid PageableRequest pageableRequest) {
+        return electionService.searchElections(name, voterId, pageableRequest.toPageable());
+    }
 
     @GetMapping("/{electionId}/candidates")
     @Operation(summary = "List candidates for an election (paginated)")

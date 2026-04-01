@@ -92,12 +92,13 @@ public class ElectionServiceImpl implements ElectionService {
 
     @Override
     public Page<ElectionSummaryResponse> searchElections(String name, String voterId, Pageable pageable) {
-        if (!voterRepository.existsById(voterId)) {
+        if (voterId != null && !voterRepository.existsById(voterId)) {
             throw new VoterNotFoundException(voterId);
         }
+        String resolvedVoterId = voterId != null ? voterId : "";
         Page<Election> page = electionRepository.findByNameContainingIgnoreCase(name, pageable);
         List<ElectionSummaryResponse> summaries = page.getContent().stream()
-                .map(election -> electionMapper.toSummaryResponse(election, voterId))
+                .map(election -> electionMapper.toSummaryResponse(election, resolvedVoterId))
                 .toList();
         return new PageImpl<>(summaries, pageable, page.getTotalElements());
     }

@@ -6,6 +6,9 @@ spring:
       uri: mongodb://localhost:27017/elections_app
       auto-index-creation: true
 
+server:
+  port: 8090
+
 springdoc:
   swagger-ui:
     path: /swagger-ui.html

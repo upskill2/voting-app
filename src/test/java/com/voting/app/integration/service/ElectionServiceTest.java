@@ -11,6 +11,7 @@ import com.voting.app.dto.request.UpdateElectionRequest;
 import com.voting.app.dto.response.ElectionResponse;
 import com.voting.app.exception.CandidateNotFoundException;
 import com.voting.app.exception.ElectionNotFoundException;
+import com.voting.app.exception.VoterNotFoundException;
 import com.voting.app.integration.base.BaseIntegrationTest;
 import com.voting.app.repository.CandidateRepository;
 import com.voting.app.repository.ElectionRepository;
@@ -175,6 +176,100 @@ class ElectionServiceTest extends BaseIntegrationTest {
         electionService.deleteElection(election.getId());
 
         assertThat(electionRepository.findById(election.getId())).isEmpty();
+    }
+
+    // ── searchElections ───────────────────────────────────────────────────────
+
+    @Test
+    void searchElections_partialName_returnsMatchingElections() {
+        electionRepository.save(Election.builder().name("Mayor Election 2025").build());
+        electionRepository.save(Election.builder().name("Council Election 2025").build());
+        electionRepository.save(Election.builder().name("School Board Vote").build());
+
+        var page = electionService.searchElections("election", null, PageRequest.of(0, 10));
+
+        assertThat(page.getTotalElements()).isEqualTo(2);
+        assertThat(page.getContent()).extracting("name")
+                .containsExactlyInAnyOrder("Mayor Election 2025", "Council Election 2025");
+    }
+
+    @Test
+    void searchElections_caseInsensitive_returnsMatch() {
+        electionRepository.save(Election.builder().name("Mayor Election 2025").build());
+
+        var page = electionService.searchElections("MAYOR", null, PageRequest.of(0, 10));
+
+        assertThat(page.getTotalElements()).isEqualTo(1);
+        assertThat(page.getContent().get(0).name()).isEqualTo("Mayor Election 2025");
+    }
+
+    @Test
+    void searchElections_noMatch_returnsEmptyPage() {
+        electionRepository.save(Election.builder().name("Mayor Election 2025").build());
+
+        var page = electionService.searchElections("xyz-no-match", null, PageRequest.of(0, 10));
+
+        assertThat(page.getTotalElements()).isZero();
+        assertThat(page.getContent()).isEmpty();
+    }
+
+    @Test
+    void searchElections_withoutVoterId_hasVotedAlwaysFalse() {
+        var voter = voterRepository.save(Voter.builder().firstName("A").lastName("B").email("a@b.com").build());
+        var votesMap = new EnumMap<VoteType, Set<String>>(VoteType.class);
+        votesMap.put(VoteType.PRO, new HashSet<>(Set.of(voter.getId())));
+        electionRepository.save(Election.builder()
+                .name("Mayor Election 2025")
+                .candidates(new ArrayList<>(List.of(
+                        ElectionCandidate.builder().candidateId("cand-1").votes(votesMap).build()
+                ))).build());
+
+        var page = electionService.searchElections("Mayor", null, PageRequest.of(0, 10));
+
+        assertThat(page.getContent().get(0).hasVoted()).isFalse();
+    }
+
+    @Test
+    void searchElections_withVoterId_hasVotedReflectsActualVote() {
+        var voter = voterRepository.save(Voter.builder().firstName("A").lastName("B").email("a@b.com").build());
+        var votesMap = new EnumMap<VoteType, Set<String>>(VoteType.class);
+        votesMap.put(VoteType.PRO, new HashSet<>(Set.of(voter.getId())));
+        electionRepository.save(Election.builder()
+                .name("Mayor Election 2025")
+                .candidates(new ArrayList<>(List.of(
+                        ElectionCandidate.builder().candidateId("cand-1").votes(votesMap).build()
+                ))).build());
+        electionRepository.save(Election.builder().name("Council Election 2025").build());
+
+        var page = electionService.searchElections("election", voter.getId(), PageRequest.of(0, 10));
+
+        assertThat(page.getTotalElements()).isEqualTo(2);
+        var mayor   = page.getContent().stream().filter(e -> e.name().contains("Mayor")).findFirst().orElseThrow();
+        var council = page.getContent().stream().filter(e -> e.name().contains("Council")).findFirst().orElseThrow();
+        assertThat(mayor.hasVoted()).isTrue();
+        assertThat(council.hasVoted()).isFalse();
+    }
+
+    @Test
+    void searchElections_invalidVoterId_throwsVoterNotFoundException() {
+        electionRepository.save(Election.builder().name("Mayor Election 2025").build());
+
+        assertThatThrownBy(() ->
+                electionService.searchElections("Mayor", "non-existent-voter-id", PageRequest.of(0, 10))
+        ).isInstanceOf(VoterNotFoundException.class);
+    }
+
+    @Test
+    void searchElections_pagination_returnsCorrectSlice() {
+        for (int i = 1; i <= 5; i++) {
+            electionRepository.save(Election.builder().name("Election " + i).build());
+        }
+
+        var page = electionService.searchElections("election", null, PageRequest.of(0, 3));
+
+        assertThat(page.getTotalElements()).isEqualTo(5);
+        assertThat(page.getContent()).hasSize(3);
+        assertThat(page.getTotalPages()).isEqualTo(2);
     }
 }
 
