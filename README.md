@@ -30,14 +30,14 @@ Interactive docs: **[http://localhost:8090/swagger-ui.html](http://localhost:809
 
 ## Getting Started
 
-### 1. Clone the Repository
+### Step 1: Clone the Repository
 
 ```bash
 git clone https://github.com/upskill2/voting-app.git
 cd voting-app
 ```
 
-### 2. Open Terminal and Navigate to Project
+### Step 2: Open Terminal and Navigate to Project
 
 **macOS / Linux:**
 ```bash
@@ -57,7 +57,7 @@ cd C:\path\to\voting-app
 - Open the project folder
 - Use the built-in terminal: `View → Terminal` or `Ctrl+` / `Cmd+`
 
-### 3. Verify You're in the Right Directory
+### Step 3: Verify You're in the Right Directory
 
 ```bash
 # Should list pom.xml, Dockerfile, docker-compose.yml, etc.
@@ -69,7 +69,9 @@ dir
 
 ---
 
-## Running with Docker Compose (recommended)
+## Step 4: Choose Your Deployment Option
+
+### **Option A: Docker Compose (Recommended)** ✅
 
 Starts the application **and** a MongoDB instance with a single command — no local JDK or MongoDB required.
 
@@ -97,40 +99,11 @@ Environment variables injected by `docker-compose.yml`:
 | `SPRING_DATA_MONGODB_AUTO_INDEX_CREATION` | `true` |
 
 ---
+### **Option B: Local Development (Without Docker)**
 
-## Building the Docker Image
-
-### Option A — Dockerfile (multi-stage, manual)
-
-```bash
-# Build
-docker build -t voting-app:latest .
-
-# Run (requires a reachable MongoDB)
-docker run -p 8090:8090 \
-  -e SPRING_DATA_MONGODB_URI=mongodb://host.docker.internal:27017/elections_app \
-  voting-app:latest
-```
-
-### Option B — Spring Boot Maven Plugin (Cloud Native Buildpacks)
+Requires: MongoDB on `localhost:27017`, JDK 25
 
 ```bash
-# Requires Docker daemon to be running
-./mvnw spring-boot:build-image
-
-# Image is tagged as voting-app:0.0.1-SNAPSHOT
-docker run -p 8090:8090 \
-  -e SPRING_DATA_MONGODB_URI=mongodb://host.docker.internal:27017/elections_app \
-  voting-app:0.0.1-SNAPSHOT
-```
-
----
-
-## Local Development (without Docker)
-
-```bash
-# Requires MongoDB on localhost:27017
-
 # Compile
 ./mvnw compile
 
@@ -143,7 +116,7 @@ open http://localhost:8090/swagger-ui.html
 
 ---
 
-## Running Tests
+## Step 5: Running Tests
 
 Tests use **Testcontainers** — Docker must be running.
 
@@ -151,11 +124,15 @@ Tests use **Testcontainers** — Docker must be running.
 ./mvnw test
 ```
 
+All 37 integration tests should pass.
+
 ---
 
-## Key Endpoints
+## Additional Resources
 
-### Voters
+### API Reference
+
+#### Voters
 | Method | Path | Description |
 |---|---|---|
 | `POST` | `/voters` | Create voter |
@@ -164,7 +141,7 @@ Tests use **Testcontainers** — Docker must be running.
 | `GET` | `/voters/{voterId}/elections` | List elections with `hasVoted` flag |
 | `POST` | `/voters/{voterId}/votes` | Cast vote `{"electionId","candidateId","voteType"}` |
 
-### Elections
+#### Elections
 | Method | Path | Description |
 |---|---|---|
 | `POST` | `/elections` | Create election |
@@ -174,7 +151,7 @@ Tests use **Testcontainers** — Docker must be running.
 | `GET` | `/elections/search?name=x` | Partial name search (optional `voterId`) |
 | `GET` | `/elections/{id}/candidates` | List candidates for an election |
 
-### Candidates
+#### Candidates
 | Method | Path | Description |
 |---|---|---|
 | `POST` | `/candidates` | Create candidate |
